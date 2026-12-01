@@ -130,6 +130,7 @@ class CursorOverlay(
             // the dumpsys diff: the reference implementation's IME insets stay stable on the VD,
             // ours were churning.
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
+            windowAnimations = 0
         }
 
         // EXPERIMENT (permfix): exempt the cursor from HIDE_NON_SYSTEM_OVERLAY_

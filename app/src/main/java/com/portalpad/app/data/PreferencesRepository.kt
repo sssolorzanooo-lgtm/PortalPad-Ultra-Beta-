@@ -230,6 +230,12 @@ class PreferencesRepository(private val context: Context) {
          * PORTALPAD_KB_ON_DISPLAY so a stale flag can't outvote a deliberate pick.
          */
         val PORTALPAD_KB_FLOATING = booleanPreferencesKey("portalpad_kb_floating")
+        /**
+         * PortalPad's centered Voice Text-to-Speech keyboard overlay on the
+         * external display. Resolved alongside the other PortalPad modes so
+         * stale flags from earlier sessions cannot override it.
+         */
+        val PORTALPAD_KB_VOICE = booleanPreferencesKey("portalpad_kb_voice")
         /** Closing a window (Close all, Manage windows, radial/top-bar close,
          *  or Samsung's own caption/pill X) also removes its card from phone
          *  Recents via the removeTask binder. Default ON per SH; turning it
@@ -1157,12 +1163,14 @@ class PreferencesRepository(private val context: Context) {
         relayOpensOnAndroidTab: Boolean,
         portalPadKbOnDisplay: Boolean,
         portalPadKbFloating: Boolean,
+        portalPadKbVoice: Boolean = false,
     ) = context.dataStore.edit { p ->
         p[Keys.IME_ON_EXTERNAL] = imeOnExternal
         p[Keys.AUTO_OPEN_RELAY_ON_FIELD] = autoOpenRelay
         p[Keys.RELAY_OPENS_ON_ANDROID_TAB] = relayOpensOnAndroidTab
         p[Keys.PORTALPAD_KB_ON_DISPLAY] = portalPadKbOnDisplay
         p[Keys.PORTALPAD_KB_FLOATING] = portalPadKbFloating
+        p[Keys.PORTALPAD_KB_VOICE] = portalPadKbVoice
     }
 
     /**

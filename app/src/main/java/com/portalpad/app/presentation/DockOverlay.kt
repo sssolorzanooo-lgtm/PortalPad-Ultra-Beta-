@@ -230,6 +230,7 @@ class DockOverlay(
             // display-wide IME re-layout that would dismiss Chrome's
             // dropdown. (See CursorOverlay for the full explanation.)
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN
+            windowAnimations = 0
             // Refresh-rate hint — matters on the RAW-FALLBACK path, where apps
             // render straight to the physical display and nothing else in the
             // app votes for a mode (VirtualDisplayMirror does on the VD path).
@@ -858,8 +859,8 @@ class DockOverlay(
             p.flags = p.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
         }
         runCatching { windowManager.updateViewLayout(v, p) }
-        // The cursor must stay above the now-fullscreen modal.
-        if (expanded) com.portalpad.app.service.PortalPadForegroundService.raiseCursor()
+        // The cursor must stay above the now-fullscreen modal without destroying/rebuilding it.
+        if (expanded) com.portalpad.app.service.PortalPadForegroundService.raiseCursorFast()
         // Apply any config-driven resize that was deferred while expanded.
         if (!expanded) {
             pendingResizeConfig?.let { cfg ->

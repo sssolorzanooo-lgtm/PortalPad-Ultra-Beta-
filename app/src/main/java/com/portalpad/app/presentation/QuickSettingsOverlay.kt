@@ -53,6 +53,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -154,13 +158,13 @@ class QuickSettingsOverlay(
             WindowManager.LayoutParams.MATCH_PARENT,
             overlayHost.windowType,
             // NOT_FOCUSABLE — taps arrive via the injected cursor; the panel needs
-            // no IME and shouldn't steal focus (a focusable overlay opened via a
-            // cursor tap can lose focus and tear down). DIM_BEHIND reads as modal.
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_DIM_BEHIND,
+            // no IME and shouldn't steal focus. Native FLAG_DIM_BEHIND is avoided
+            // because its dim layer flashes on secondary displays; Compose fades
+            // the backdrop scrim smoothly instead.
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            dimAmount = 0.45f
+            windowAnimations = 0
         }
 
         runCatching { windowManager.addView(composeView, params) }
@@ -169,7 +173,7 @@ class QuickSettingsOverlay(
         isShowing = true
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        com.portalpad.app.service.PortalPadForegroundService.raiseCursor()
+        com.portalpad.app.service.PortalPadForegroundService.raiseCursorFast()
         Log.d(TAG, "Quick-settings panel added to display $displayId")
     }
 
@@ -386,6 +390,14 @@ class QuickSettingsOverlay(
         val density = LocalDensity.current
         val accent = com.portalpad.app.ui.theme.PhonePrimary
 
+        var revealed by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { revealed = true }
+        val revealAlpha by animateFloatAsState(
+            targetValue = if (revealed) 1f else 0f,
+            animationSpec = tween(durationMillis = 160),
+            label = "quickSettingsReveal",
+        )
+
         // Compact menu, RIGHT-aligned just above the dock so it reads as integrated
         // at the dock's bottom-right. The gap between the menu's bottom and the
         // dock's top is a small fixed value so the menu sits snug above the dock
@@ -394,6 +406,7 @@ class QuickSettingsOverlay(
         Box(
             Modifier
                 .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.45f * revealAlpha))
                 .clickable { dismiss() },
             contentAlignment = Alignment.BottomEnd,
         ) {
@@ -413,6 +426,7 @@ class QuickSettingsOverlay(
             }
             Column(
                 anchorMod
+                    .graphicsLayer { alpha = revealAlpha }
                     .clip(RoundedCornerShape(panelRadius))
                     .background(brush)
                     // Consume taps inside the panel so they don't hit the backdrop.

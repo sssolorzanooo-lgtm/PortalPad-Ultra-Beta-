@@ -51,12 +51,26 @@ class PortalPadNotificationListenerService : NotificationListenerService() {
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = (extras.getCharSequence(Notification.EXTRA_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_BIG_TEXT))?.toString().orEmpty()
+        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
 
         // Skip group summaries and entries with no usable content — they read as
         // empty rows in the panel.
         val isGroupSummary = (n.flags and Notification.FLAG_GROUP_SUMMARY) != 0
         if (isGroupSummary) return null
         if (title.isBlank() && text.isBlank()) return null
+
+        if (
+            shouldHideNotification(
+                ownPackageName = packageName,
+                notifPackageName = sbn.packageName,
+                channelId = n.channelId,
+                title = title,
+                text = text,
+                subText = subText,
+            )
+        ) {
+            return null
+        }
 
         val appLabel = runCatching {
             pm.getApplicationLabel(pm.getApplicationInfo(sbn.packageName, 0)).toString()
@@ -118,5 +132,36 @@ class PortalPadNotificationListenerService : NotificationListenerService() {
         @Volatile
         var instance: PortalPadNotificationListenerService? = null
             private set
+
+        private val SYSTEM_UI_PACKAGES = setOf(
+            "android",
+            "com.android.systemui",
+            "com.android.settings",
+            "com.sec.android.app.desktoplauncher",
+        )
+
+        internal fun shouldHideNotification(
+            ownPackageName: String,
+            notifPackageName: String,
+            channelId: String?,
+            title: String,
+            text: String,
+            subText: String = "",
+        ): Boolean {
+            if (notifPackageName == ownPackageName) return true
+            if (notifPackageName !in SYSTEM_UI_PACKAGES) return false
+
+            if (channelId.equals("USB", ignoreCase = true)) return true
+
+            val combined = "$title $text $subText".lowercase()
+            return combined.contains("external display") ||
+                combined.contains("charging connected device via usb") ||
+                combined.contains("charging this device via usb") ||
+                combined.contains("connected device via usb") ||
+                (combined.contains("usb") && combined.contains("charging")) ||
+                (combined.contains("usb") && combined.contains("connected")) ||
+                (combined.contains("hdmi") && combined.contains("connected")) ||
+                (combined.contains("displayport") && combined.contains("connected"))
+        }
     }
 }

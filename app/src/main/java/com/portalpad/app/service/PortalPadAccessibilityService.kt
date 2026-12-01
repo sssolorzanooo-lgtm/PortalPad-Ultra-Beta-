@@ -631,6 +631,21 @@ class PortalPadAccessibilityService : AccessibilityService() {
                 }
                 return
             }
+            if (app.injector.portalPadKbVoiceEnabled) {
+                if (editable) {
+                    val disp = displayId ?: app.virtualDisplayId ?: app.externalDisplayId.value
+                    if (disp != null) {
+                        Log.i(TAG, "DIAG-KBSTATE voice keyboard for field tap disp=$disp")
+                        com.portalpad.app.presentation.VoiceKeyboardOverlay.show(this, disp)
+                    }
+                } else if (type == AccessibilityEvent.TYPE_VIEW_CLICKED) {
+                    if (com.portalpad.app.presentation.VoiceKeyboardOverlay.isVisible()) {
+                        Log.i(TAG, "DIAG-KBSTATE non-field tap -> dismiss voice keyboard")
+                        com.portalpad.app.presentation.VoiceKeyboardOverlay.dismiss()
+                    }
+                }
+                return
+            }
             // Floating mode: sibling of the on-display branch above, same position
             // in the routing for the same reason - it is neither the relay nor a
             // native IME request. CRITICALLY, the early return here is ALSO the fix
@@ -2120,6 +2135,7 @@ class PortalPadAccessibilityService : AccessibilityService() {
         val suppress = (
             app.injector.portalPadKbFloatingEnabled ||
                 app.injector.portalPadKbOnDisplayEnabled ||
+                app.injector.portalPadKbVoiceEnabled ||
                 app.injector.autoOpenRelayEnabled
             ) &&
             app.externalDisplayId.value != null &&
@@ -2134,6 +2150,7 @@ class PortalPadAccessibilityService : AccessibilityService() {
                         (if (suppress) "HIDDEN" else "AUTO") +
                         " (ppFloating=${app.injector.portalPadKbFloatingEnabled}" +
                         " ppOnDisplay=${app.injector.portalPadKbOnDisplayEnabled}" +
+                        " ppVoice=${app.injector.portalPadKbVoiceEnabled}" +
                         " autoRelay=${app.injector.autoOpenRelayEnabled}" +
                         " display=${app.externalDisplayId.value}" +
                         " interfaceFg=${com.portalpad.app.TrackpadActivity.inputInterfaceForeground})",

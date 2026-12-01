@@ -222,7 +222,7 @@ fun SettingsScreen(
                 Row(
                     Modifier
                         .horizontalScroll(tabScroll)
-                        .padding(horizontal = 6.dp),
+                        .padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.Center,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -238,7 +238,7 @@ fun SettingsScreen(
                         Row(
                             Modifier
                                 .testTag("settings_tab_${spec.label.lowercase()}")
-                                .padding(horizontal = 2.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
                                     if (selectedTab == i && !onSubPage) {
@@ -257,7 +257,7 @@ fun SettingsScreen(
                                     showStartSetup = false
                                     selectedTab = i
                                 }
-                                .padding(horizontal = 10.dp, vertical = 12.dp),
+                                .padding(horizontal = 7.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -265,7 +265,7 @@ fun SettingsScreen(
                                 tint = if (active) PhonePrimary else PhoneOnSurfaceMuted,
                                 modifier = Modifier.size(19.dp),
                             )
-                            Spacer(Modifier.width(6.dp))
+                            Spacer(Modifier.width(4.dp))
                             Box(contentAlignment = Alignment.Center) {
                                 Text(
                                     spec.label,
@@ -1629,37 +1629,28 @@ private fun ResourcesPage() {
             )
         }
         TabBody {
-            SectionCard(title = "Guides", tightSpacing = true, titleDivider = true) {
-                val guideUrl = "https://xrealguide.wixsite.com/unofficial"
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable {
-                            ctx.startActivity(
-                                android.content.Intent(
-                                    android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse(guideUrl),
-                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
-                            )
-                        }
-                        .padding(bottom = 6.dp),
-                ) {
-                    Text(
-                        "XREAL Unofficial Guide",
-                        color = PhoneOnSurface,
-                        fontWeight = FontWeight.SemiBold,
-                        style = MaterialTheme.typography.bodyLarge,
-                    )
-                    Text(
-                        "https://xrealguide.wixsite.com/unofficial",
-                        color = PhonePrimaryBright,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-
             SectionCard(title = "Companion apps", tightSpacing = true, titleDivider = true) {
+                Text(
+                    "PortalPad",
+                    color = PhoneOnSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    "PortalPad turns your Android phone into a trackpad, air mouse, and TV-style remote for any external screen you connect it to \u2014 AR glasses (XREAL, VITURE, RayNeo, Rokid, and similar), HDMI monitors, TVs, or projectors.",
+                    color = PhoneOnSurfaceMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                Spacer(Modifier.height(2.dp))
+                com.portalpad.app.ui.common.OpenInRow(
+                    destinations = listOf(
+                        com.portalpad.app.ui.common.gitHubDest {
+                            openUrl(ctx, "https://github.com/Smart-Home-User/PortalPad")
+                        },
+                    ),
+                )
+
+                Spacer(Modifier.height(8.dp))
                 Text(
                     "Shizuku",
                     color = PhoneOnSurface,
@@ -1885,6 +1876,50 @@ private fun ResourcesPage() {
                     ),
                 )
             }
+
+            SectionCard(title = "Acknowledgements", tightSpacing = true, titleDivider = true) {
+                Text(
+                    "Special Thanks",
+                    color = PhoneOnSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodyLarge,
+                )
+                Text(
+                    "Thanks to developer Smart-Home-User for creating the original PortalPad project that PortalPad Ultra builds upon.",
+                    color = PhoneOnSurfaceMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+
+                Spacer(Modifier.height(8.dp))
+                val guideUrl = "https://xrealguide.wixsite.com/unofficial"
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable {
+                            ctx.startActivity(
+                                android.content.Intent(
+                                    android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(guideUrl),
+                                ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                        .padding(vertical = 4.dp),
+                ) {
+                    Text(
+                        "XREAL Unofficial Guide",
+                        color = PhoneOnSurface,
+                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                    Text(
+                        "https://xrealguide.wixsite.com/unofficial",
+                        color = PhonePrimaryBright,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
         }
     }
 }
@@ -1999,10 +2034,14 @@ private fun BrandedTopBar(onSettingsPage: Boolean, onOpenSettings: () -> Unit) {
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    "PortalPad",
+                    "PortalPad Ultra",
                     color = PhoneOnSurface, fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.pointerInput(Unit) {
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .pointerInput(Unit) {
                         detectTapGestures(onLongPress = {
                             // Long-press the title → PortalPad's App info page (handy
                             // for the restricted-settings flow + permissions/force-stop).
@@ -2020,22 +2059,7 @@ private fun BrandedTopBar(onSettingsPage: Boolean, onOpenSettings: () -> Unit) {
                     },
                 )
                 Spacer(Modifier.width(8.dp))
-                // Version number — makes it easy to confirm which build is
-                // actually installed without digging into system settings.
-                // Amber when the last update check says this binary is NOT the
-                // published latest (ahead of GitHub, or same tag but different
-                // bytes); the update page explains why.
-                Text(
-                    "v${com.portalpad.app.BuildConfig.VERSION_NAME}",
-                    color = if (com.portalpad.app.service.UpdateChecker.versionTintAmber.value) {
-                        com.portalpad.app.ui.theme.PhoneWarning
-                    } else {
-                        PhoneOnSurfaceMuted
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                )
-                Spacer(Modifier.width(6.dp))
-                // Check for updates — sits right after the version so "your build"
+                // Check for updates — sits next to the app name. Opens the in-app
                 // and "is there a newer one?" read together. Opens the in-app
                 // update page (v1.3+); the page itself links out to GitHub.
                 // Spins while a live update check is running (checking state).
@@ -2307,36 +2331,8 @@ private fun ModeDebugStrip(
             )
         }
         // (Accessibility companion indicator moved to a standalone button below
-        // the Status card on the Start tab.)
-        Spacer(Modifier.weight(1f))
-        val debugTint = if (onDebugPage) PhonePrimary else PhoneOnSurfaceMuted
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .clickable { onOpenDebug() }
-                .padding(horizontal = 8.dp, vertical = 2.dp),
-        ) {
-            Text(
-                "Debug",
-                color = debugTint,
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.bodySmall,
-            )
-            Spacer(Modifier.width(5.dp))
-            Icon(
-                Icons.Default.BugReport,
-                contentDescription = null,
-                tint = debugTint,
-                modifier = Modifier.size(16.dp),
-            )
-            Icon(
-                Icons.Default.ChevronRight,
-                contentDescription = "Open diagnostics",
-                tint = debugTint,
-                modifier = Modifier.size(16.dp),
-            )
-        }
+        // the Status card on the Start tab. Debug moved to the bottom of the
+        // Settings tab, before factory reset.)
     }
     HorizontalDivider(color = PhoneSurface, thickness = 1.dp)
 }
@@ -5921,17 +5917,6 @@ private fun ButtonsTab(onPickHome: () -> Unit, onPickBack: () -> Unit, scrollToT
     val serviceRunning by app.serviceRunning.collectAsState()
 
     TabBody(scrollToTopSignal = scrollToTopSignal) {
-        if (!serviceRunning) {
-            SectionCard(title = "Display & Input Mode") {
-                ToggleRowWithDesc(
-                    label = "Input-only mode (Pixel Desktop / DeX)",
-                    desc = "Send touchpad, air mouse, and external mouse input directly to the native external desktop without wrapping in PortalPad's display or dock overlays.",
-                    key = PreferencesRepository.Keys.INPUT_ONLY_MODE,
-                    default = false,
-                    testTag = "input_only_mode_toggle",
-                )
-            }
-        }
         val homeEntry: com.portalpad.app.data.AppEntry? = homeAction
         val backEntry: com.portalpad.app.data.AppEntry? =
             (backAction as? com.portalpad.app.data.BackAction.Launch)?.entry
@@ -5989,6 +5974,17 @@ private fun ButtonsTab(onPickHome: () -> Unit, onPickBack: () -> Unit, scrollToT
                     color = PhoneOnSurfaceDim.copy(alpha = 0.5f),
                 )
                 buttonColumn("Back button", backLabel, backEntry, onPickBack)
+            }
+        }
+        if (!serviceRunning) {
+            SectionCard(title = "Input Mode") {
+                ToggleRowWithDesc(
+                    label = "Input-only mode (Pixel Desktop / DeX)",
+                    desc = "Send touchpad, air mouse, and external mouse input directly to the native external desktop without wrapping in PortalPad's display or dock overlays.",
+                    key = PreferencesRepository.Keys.INPUT_ONLY_MODE,
+                    default = false,
+                    testTag = "input_only_mode_toggle",
+                )
             }
         }
         SectionCard(title = "Input devices") {
@@ -6086,8 +6082,10 @@ private fun ButtonsTab(onPickHome: () -> Unit, onPickBack: () -> Unit, scrollToT
                     .collectAsState(initial = false)
                 val gPpFloating by prefs.bool(PreferencesRepository.Keys.PORTALPAD_KB_FLOATING, default = false)
                     .collectAsState(initial = false)
+                val gPpVoice by prefs.bool(PreferencesRepository.Keys.PORTALPAD_KB_VOICE, default = false)
+                    .collectAsState(initial = false)
                 val kbMode = com.portalpad.app.ui.common.KeyboardMode.of(
-                    gOnExternal, gAutoOpen, gAndroidTab, gPpOnDisplay, gPpFloating,
+                    gOnExternal, gAutoOpen, gAndroidTab, gPpOnDisplay, gPpFloating, gPpVoice,
                 )
                 if (kbMode == com.portalpad.app.ui.common.KeyboardMode.TEXT_BOX) {
                     val pauseFlush by prefs.int(PreferencesRepository.Keys.RELAY_PAUSE_FLUSH_MS, default = 600)
@@ -10808,6 +10806,45 @@ private fun SystemTab(
             onRestoreFromFile = onRestoreFromFile,
             onScheduleBackup = onScheduleBackup,
         )
+
+        val debugCtx = LocalContext.current
+        SectionCard(title = "Debug") {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable {
+                        debugCtx.startActivity(
+                            android.content.Intent(
+                                debugCtx,
+                                com.portalpad.app.diag.LogcatActivity::class.java,
+                            ),
+                        )
+                    }
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Default.BugReport,
+                    contentDescription = null,
+                    tint = PhoneOnSurface,
+                    modifier = Modifier.size(22.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "View logcat",
+                    color = PhoneOnSurface,
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = PhoneOnSurfaceMuted,
+                )
+            }
+        }
 
         FactoryResetRow()
     }

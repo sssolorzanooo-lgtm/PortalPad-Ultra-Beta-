@@ -44,6 +44,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -125,16 +129,13 @@ class NotificationPanelOverlay(
             WindowManager.LayoutParams.MATCH_PARENT,
             overlayHost.windowType,
             // NOT_FOCUSABLE so the panel persists on the external display after
-            // the three-finger gesture ends (a focusable overlay opened mid-
-            // gesture loses focus on finger-lift and gets torn down). Like the
-            // dock overlay, taps arrive via the injected cursor — the panel needs
-            // no IME, so it has no reason to grab focus. DIM_BEHIND still darkens
-            // the app behind so it reads as a modal sheet.
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_DIM_BEHIND,
+            // the three-finger gesture ends. Native FLAG_DIM_BEHIND is avoided
+            // because the system dim layer flashes abruptly on secondary displays;
+            // instead Compose fades in a smooth backdrop scrim.
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            dimAmount = 0.55f
+            windowAnimations = 0
         }
 
         runCatching { windowManager.addView(composeView, params) }
@@ -143,7 +144,7 @@ class NotificationPanelOverlay(
         isShowing = true
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        com.portalpad.app.service.PortalPadForegroundService.raiseCursor()
+        com.portalpad.app.service.PortalPadForegroundService.raiseCursorFast()
         Log.d(TAG, "Notification panel added to display $displayId")
     }
 
@@ -222,16 +223,25 @@ class NotificationPanelOverlay(
             }.getOrDefault(false)
         }
         var openedSettings by remember { mutableStateOf(false) }
+        var revealed by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { revealed = true }
+        val revealAlpha by animateFloatAsState(
+            targetValue = if (revealed) 1f else 0f,
+            animationSpec = tween(durationMillis = 160),
+            label = "notifPanelReveal",
+        )
         // Backdrop: tapping outside the sheet dismisses.
         Box(
             Modifier
                 .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.55f * revealAlpha))
                 .clickable { dismiss() },
             contentAlignment = Alignment.TopCenter,
         ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth(0.5f)
+                    .graphicsLayer { alpha = revealAlpha }
                     .clip(RoundedCornerShape(bottomStart = 22.dp, bottomEnd = 22.dp))
                     .background(panelBrush)
                     // Consume clicks so taps inside the sheet don't dismiss.

@@ -623,6 +623,7 @@ class PortalPadForegroundService : Service() {
                 mainHandler.post {
                     runCatching { com.portalpad.app.presentation.FloatingKeyboardOverlay.dismiss() }
                     runCatching { com.portalpad.app.presentation.ExternalKeyboardProbe.dismiss() }
+                    runCatching { com.portalpad.app.presentation.VoiceKeyboardOverlay.dismiss() }
                 }
             }
             // Reset IME policy before tearing down so a dangling policy on the

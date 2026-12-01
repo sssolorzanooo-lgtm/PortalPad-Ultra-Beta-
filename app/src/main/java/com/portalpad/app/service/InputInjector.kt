@@ -1117,6 +1117,10 @@ class InputInjector(
      *  event path (Build 2 wires field-tap; Build 1 uses the button only). */
     @Volatile var portalPadKbFloatingEnabled: Boolean = false
 
+    /** Mirrors PORTALPAD_KB_VOICE. When true a field tap raises PortalPad's
+     *  centered Voice Text-to-Speech overlay on the external display. */
+    @Volatile var portalPadKbVoiceEnabled: Boolean = false
+
     // Pre-built effect for the current strength (rebuilt only on change above).
     @Volatile private var cachedEffect: android.os.VibrationEffect? =
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {

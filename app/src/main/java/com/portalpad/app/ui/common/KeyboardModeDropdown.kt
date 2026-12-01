@@ -64,9 +64,10 @@ object KeyboardMode {
     const val FLOATING = 0
     const val CUSTOM = 1
     const val ON_DISPLAY = 2
-    const val DIRECT = 3
-    const val TEXT_BOX = 4
-    const val EXTERNAL = 5
+    const val VOICE = 3
+    const val DIRECT = 4
+    const val TEXT_BOX = 5
+    const val EXTERNAL = 6
 
     /**
      * Named by WHO MADE the keyboard and WHERE it appears — the split that
@@ -79,13 +80,15 @@ object KeyboardMode {
         "PortalPad keyboard (on phone)",
         "PortalPad keyboard (with text box)",
         "PortalPad keyboard (on display)",
+        "PortalPad Voice (on display)",
         "Android keyboard (on phone)",
         "Android keyboard (with text box)",
         "Android keyboard (on display)",
     )
 
     /** True for the modes PortalPad implements itself. */
-    fun isPortalPad(mode: Int): Boolean = mode == CUSTOM || mode == FLOATING || mode == ON_DISPLAY
+    fun isPortalPad(mode: Int): Boolean =
+        mode == CUSTOM || mode == FLOATING || mode == ON_DISPLAY || mode == VOICE
 
     /**
      * Stated once per family, above the per-mode detail.
@@ -116,6 +119,7 @@ object KeyboardMode {
         "Tap a text field and PortalPad's own keyboard floats over your phone. No text box, no extra page. What you type shows up on the external display as you type it.",
         "Tap a text field and a typing page opens on your phone, with a text box above the keyboard. What you type shows up on the external display as you type it.",
         "Tap a text field and PortalPad's own keyboard opens on the external display. Nothing opens on your phone. Has a number pad and calculator.",
+        "Tap a text field and a Voice Text-to-Speech popup opens in the middle of the external display. Click the mic with your cursor, speak, and say \"Enter\" or \"Send\" or click Enter to submit.",
         "Tap a text field and your phone's normal keyboard opens on the field. No extra page.",
         "Tap a text field and a typing page opens with a box above your phone's keyboard.",
         "Your phone's keyboard opens on the external display instead of on your phone. No extra page.",
@@ -134,24 +138,25 @@ object KeyboardMode {
         "Always opens when you tap a field. You type on your phone with your thumbs.",
         "Always opens when you tap a field.",
         "Always opens when you tap a field. You aim its keys with the cursor rather than your thumbs.",
+        "Always opens when you tap a field. Click the mic with your cursor to dictate, or switch to another keyboard anytime.",
         "Sometimes the keyboard does not open when you tap a field. Sometimes it opens but your typing never reaches the external display.",
         "Opens reliably. Your text only reaches the external display when you stop (or pause) typing.",
         "Android may hide it while the cursor is over the field. It can also show up on your phone instead.",
     )
 
-    /** Resolve the current mode from the four stored booleans. */
+    /** Resolve the current mode from the stored booleans. */
     fun of(
         onExternal: Boolean,
         autoOpen: Boolean,
         androidTab: Boolean,
         ppOnDisplay: Boolean,
         ppFloating: Boolean,
+        ppVoice: Boolean = false,
     ): Int = when {
-        // FIRST two. Each of these switches is the ONLY signal that means its
-        // mode, so both must outrank the shared IME_ON_EXTERNAL / landing-tab
-        // bits a stale earlier session could leave set. Floating and on-display
-        // are mutually exclusive by construction (apply() sets exactly one), but
-        // order them anyway so a corrupted both-true state is deterministic.
+        // FIRST three. Each of these switches is the ONLY signal that means its
+        // mode, so they must outrank the shared IME_ON_EXTERNAL / landing-tab
+        // bits a stale earlier session could leave set.
+        ppVoice -> VOICE
         ppFloating -> FLOATING
         ppOnDisplay -> ON_DISPLAY
         onExternal -> EXTERNAL
@@ -168,12 +173,13 @@ object KeyboardMode {
     suspend fun apply(prefs: PreferencesRepository, mode: Int) {
         val portalPadKbOnDisplay = mode == ON_DISPLAY
         val portalPadKbFloating = mode == FLOATING
+        val portalPadKbVoice = mode == VOICE
         val imeOnExternal = mode == EXTERNAL
-        // On-display AND floating join the native modes in NOT opening the typing
-        // page: a field tap raises PortalPad's own keyboard (on the display, or
-        // floating over the phone) instead.
+        // Voice, on-display, and floating join the native modes in NOT opening
+        // the typing page: a field tap raises PortalPad's own overlay instead.
         val autoOpenRelay =
-            mode != DIRECT && mode != EXTERNAL && mode != ON_DISPLAY && mode != FLOATING
+            mode != DIRECT && mode != EXTERNAL && mode != ON_DISPLAY &&
+                mode != FLOATING && mode != VOICE
         val relayOpensOnAndroidTab = mode == TEXT_BOX
         prefs.setKeyboardMode(
             imeOnExternal,
@@ -181,13 +187,14 @@ object KeyboardMode {
             relayOpensOnAndroidTab,
             portalPadKbOnDisplay,
             portalPadKbFloating,
+            portalPadKbVoice,
         )
         android.util.Log.i(
             "PortalPadKbMode",
             "stored mode=${labels.getOrElse(mode) { "unknown($mode)" }} " +
                 "external=$imeOnExternal autoRelay=$autoOpenRelay " +
                 "androidTab=$relayOpensOnAndroidTab ppOnDisplay=$portalPadKbOnDisplay " +
-                "ppFloating=$portalPadKbFloating",
+                "ppFloating=$portalPadKbFloating ppVoice=$portalPadKbVoice",
         )
     }
 }
@@ -252,8 +259,11 @@ fun KeyboardModeDropdown(
     val ppFloating by app.prefs
         .bool(PreferencesRepository.Keys.PORTALPAD_KB_FLOATING, default = false)
         .collectAsState(initial = false)
+    val ppVoice by app.prefs
+        .bool(PreferencesRepository.Keys.PORTALPAD_KB_VOICE, default = false)
+        .collectAsState(initial = false)
 
-    val stored = KeyboardMode.of(onExternal, autoOpen, androidTab, ppOnDisplay, ppFloating)
+    val stored = KeyboardMode.of(onExternal, autoOpen, androidTab, ppOnDisplay, ppFloating, ppVoice)
     // Optimistic, per the standing rule (4th instance of this class: status strip,
     // input mode, display mode, now here). [stored] is derived from four DataStore
     // flows written in one transaction, so reading it directly made the picked
@@ -523,8 +533,11 @@ fun KeyboardModeList(
     val ppFloating by app.prefs
         .bool(PreferencesRepository.Keys.PORTALPAD_KB_FLOATING, default = false)
         .collectAsState(initial = false)
+    val ppVoice by app.prefs
+        .bool(PreferencesRepository.Keys.PORTALPAD_KB_VOICE, default = false)
+        .collectAsState(initial = false)
 
-    val selected = KeyboardMode.of(onExternal, autoOpen, androidTab, ppOnDisplay, ppFloating)
+    val selected = KeyboardMode.of(onExternal, autoOpen, androidTab, ppOnDisplay, ppFloating, ppVoice)
     LaunchedEffect(selected) { onSelectionShown(selected) }
 
     Column(

@@ -183,6 +183,10 @@ class KeyboardRelayActivity : PinnedDensityActivity() {
                         com.portalpad.app.data.PreferencesRepository.Keys.PORTALPAD_KB_FLOATING,
                         default = false,
                     ).first(),
+                    ppVoice = p.bool(
+                        com.portalpad.app.data.PreferencesRepository.Keys.PORTALPAD_KB_VOICE,
+                        default = false,
+                    ).first(),
                 )
                 mode == com.portalpad.app.ui.common.KeyboardMode.TEXT_BOX
             }
@@ -837,6 +841,7 @@ private fun RelayScreen(
                         com.portalpad.app.ui.common.KeyboardMode.FLOATING,
                         com.portalpad.app.ui.common.KeyboardMode.CUSTOM,
                         com.portalpad.app.ui.common.KeyboardMode.ON_DISPLAY,
+                        com.portalpad.app.ui.common.KeyboardMode.VOICE,
                     ),
                     onPicked = { picked ->
                         when (picked) {
@@ -857,6 +862,20 @@ private fun RelayScreen(
                                     ).show()
                                 } else {
                                     com.portalpad.app.presentation.ExternalKeyboardProbe
+                                        .show(papp, disp)
+                                    requestClose()
+                                }
+                            }
+                            com.portalpad.app.ui.common.KeyboardMode.VOICE -> {
+                                val papp = com.portalpad.app.PortalPadApp.instance
+                                val disp = papp.virtualDisplayId ?: papp.externalDisplayId.value
+                                if (disp == null) {
+                                    android.widget.Toast.makeText(
+                                        papp, "Connect the external display first",
+                                        android.widget.Toast.LENGTH_SHORT,
+                                    ).show()
+                                } else {
+                                    com.portalpad.app.presentation.VoiceKeyboardOverlay
                                         .show(papp, disp)
                                     requestClose()
                                 }

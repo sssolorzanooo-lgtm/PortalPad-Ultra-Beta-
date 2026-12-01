@@ -1564,6 +1564,9 @@ private fun TrackpadScreen(injector: InputInjector, initialMode: String) {
     val portalPadKbFloating = app.prefs.bool(
         com.portalpad.app.data.PreferencesRepository.Keys.PORTALPAD_KB_FLOATING, false,
     ).collectAsState(initial = false).value
+    val portalPadKbVoice = app.prefs.bool(
+        com.portalpad.app.data.PreferencesRepository.Keys.PORTALPAD_KB_VOICE, false,
+    ).collectAsState(initial = false).value
     val tapToClick = app.prefs.bool(
         com.portalpad.app.data.PreferencesRepository.Keys.TAP_TO_CLICK, true,
     ).collectAsState(initial = true).value
@@ -1696,6 +1699,19 @@ private fun TrackpadScreen(injector: InputInjector, initialMode: String) {
                 // toggle(), not show(): pressed by hand with no field involved,
                 // this is the manual show/hide that replaces the old menu row.
                 com.portalpad.app.presentation.ExternalKeyboardProbe.toggle(app, disp)
+            }
+            return
+        }
+        if (portalPadKbVoice) {
+            val disp = app.virtualDisplayId ?: app.externalDisplayId.value
+            if (disp == null) {
+                showClickToast(app, "Connect the external display first")
+            } else {
+                android.util.Log.i(
+                    "PortalPadNativeKb",
+                    "DIAG-NATIVEKB button -> voice keyboard disp=$disp",
+                )
+                com.portalpad.app.presentation.VoiceKeyboardOverlay.toggle(app, disp)
             }
             return
         }

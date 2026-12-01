@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.util.Base64
 
 plugins {
   alias(libs.plugins.android.application)
@@ -7,6 +8,17 @@ plugins {
   alias(libs.plugins.google.devtools.ksp)
   alias(libs.plugins.secrets)
   alias(libs.plugins.google.services)
+}
+
+// Ensure debug.keystore exists for local/exported/APK builds when only debug.keystore.base64 is tracked.
+run {
+  val debugKeystoreFile = rootProject.file("debug.keystore")
+  val debugKeystoreBase64 = rootProject.file("debug.keystore.base64")
+  if (!debugKeystoreFile.exists() && debugKeystoreBase64.exists()) {
+    debugKeystoreFile.writeBytes(
+      Base64.getMimeDecoder().decode(debugKeystoreBase64.readText().trim()),
+    )
+  }
 }
 
 android {
@@ -61,6 +73,7 @@ android {
     debug {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
+      signingConfig = signingConfigs.getByName("debugConfig")
     }
   }
   compileOptions {

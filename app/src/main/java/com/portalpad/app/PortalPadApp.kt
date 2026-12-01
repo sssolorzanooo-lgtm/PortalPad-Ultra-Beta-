@@ -1118,6 +1118,22 @@ class PortalPadApp : Application() {
                 refreshSoftKeyboardSuppression()
             }
         }
+        appScope.launch {
+            prefs.bool(
+                com.portalpad.app.data.PreferencesRepository.Keys.PORTALPAD_KB_VOICE,
+                default = false,
+            ).collectLatest {
+                injector.portalPadKbVoiceEnabled = it
+                if (!it) {
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        runCatching {
+                            com.portalpad.app.presentation.VoiceKeyboardOverlay.dismiss()
+                        }
+                    }
+                }
+                refreshSoftKeyboardSuppression()
+            }
+        }
         // Third gate input for the system-keyboard suppression: display
         // presence. Fires on connect AND disconnect, so unplugging always
         // hands the phone keyboard back even if nothing else changes.

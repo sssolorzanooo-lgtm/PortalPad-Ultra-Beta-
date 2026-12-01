@@ -3859,10 +3859,18 @@ private fun FolderPopup(
     val fwShowLabels = fwConfig.showLabels
     val fwLabelSize = fwConfig.labelSizeSp.coerceIn(8, 20)
 
+    var revealed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { revealed = true }
+    val revealAlpha by animateFloatAsState(
+        targetValue = if (revealed) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(durationMillis = 160),
+        label = "folderPopupReveal",
+    )
+
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xAA000000))
+            .background(Color.Black.copy(alpha = 0.66f * revealAlpha))
             .clickable { onDismiss() },
         contentAlignment = fwWindowAlign,
     ) {
@@ -3872,6 +3880,7 @@ private fun FolderPopup(
             shape = RoundedCornerShape(fwStyle.cornerRadiusDp.dp),
             modifier = Modifier
                 .padding(24.dp)
+                .graphicsLayer { alpha = revealAlpha }
                 .clip(RoundedCornerShape(fwStyle.cornerRadiusDp.dp))
                 .background(fwBrush)
                 .clickable(enabled = false) {},
@@ -6197,28 +6206,6 @@ private fun DockNotificationBell(
     activeTooltip: androidx.compose.runtime.MutableState<Pair<String, Float>?>? = null,
     compactScale: Float = 1f,
 ) {
-    // Live notification count from the same store that feeds the external-display
-    // notification panel.
-    val items by com.portalpad.app.data.NotificationStore.items.collectAsState()
-    val count = items.size
-    val on = count > 0
-
-    // Badge color: default attention-red, but if the dock background is red-ish
-    // (so red wouldn't stand out) fall back to a high-contrast blue. A thin ring
-    // in the dock's strong color separates it from any background.
-    val badgeColor = run {
-        val red = Color(0xFFE5484D)
-        val hsv = FloatArray(3)
-        android.graphics.Color.RGBToHSV(
-            (dockBgColor.red * 255).toInt(),
-            (dockBgColor.green * 255).toInt(),
-            (dockBgColor.blue * 255).toInt(),
-            hsv,
-        )
-        val reddish = hsv[1] > 0.25f && (hsv[0] < 25f || hsv[0] > 335f)
-        if (reddish) Color(0xFF2563EB) else red
-    }
-
     val (hover, hoverMod) = rememberDockHoverFraction(
         cursorAxisInWindowPx = hoverCursorPx,
         cursorOnBand = hoverOnBand,
@@ -6228,21 +6215,16 @@ private fun DockNotificationBell(
         twoDimensional = true,
     )
     // Calm highlight matching the connectivity status cluster: a rounded square
-    // that fades in on hover (no scale-pop, no click-pulse, no tooltip). The badge
-    // stays as the unread indicator. Click opens the notification panel.
+    // that fades in on hover (no scale-pop, no click-pulse, no tooltip). Plain
+    // bell with uniform appearance regardless of unread count; click opens panel.
     val hovered = hover > 0.45f
     val highlight by animateFloatAsState(if (hovered) 1f else 0f, label = "bellHover")
-    val baseAlpha = if (on) 0.85f else 0.55f
-    val iconAlpha = (baseAlpha + 0.10f * hover).coerceAtMost(1f)
-    val tint = if (on) strongColor.copy(alpha = iconAlpha) else mutedColor.copy(alpha = iconAlpha)
+    val iconAlpha = (0.85f + 0.10f * hover).coerceAtMost(1f)
+    val tint = strongColor.copy(alpha = iconAlpha)
 
     Box(
         Modifier
             .then(hoverMod)
-            // NOTE: the hover highlight is NOT drawn here anymore (it used to be a
-            // wide 0.92×0.80 rounded rect). It's now a tight rounded square hugging
-            // the bell inside the cluster below. This Box keeps its size only as the
-            // click target + layout footprint so neighbor spacing is unchanged.
             .clickable(
                 interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
                 indication = null,
@@ -6252,92 +6234,29 @@ private fun DockNotificationBell(
             .height((iconSizeDp * 0.80f).dp),
         contentAlignment = Alignment.BottomCenter,
     ) {
-        // Bell + badge as one cluster, sized exactly to the bell. The badge
-        // anchors to THIS box's corner (the bell's real top-right), and every
-        // badge dimension below is a FIXED FRACTION of the bell — no clamps, no
-        // absolute dp — so the badge is a scaled copy on every device. It's
-        // LEFT-anchored at the corner and grows rightward, so a 2-digit circle
-        // and a "99+" pill overlap the bell identically; only the pill's right
-        // side extends further (into empty space toward the clock). That keeps
-        // the badge↔bell gap the same regardless of the count.
         Box(
             Modifier
                 .offset(x = -(iconSizeDp * 0.04f).dp)   // small left nudge for cluster↔clock spacing
                 .size((iconSizeDp * 0.40f).dp),
             contentAlignment = Alignment.Center,
         ) {
-            // Bell geometry + badge anchor, hoisted to cluster level so the hover
-            // highlight (drawn behind, regardless of count) can size itself to
-            // enclose the badge too. All values are FIXED fractions of the bell /
-            // a fixed badge dp, so they scale identically on every device.
             val bellDp = iconSizeDp * 0.40f
-            val badgeDia = 33f * compactScale              // scaled proportionally when compacted
-            // Badge sits at the bell's top-right. anchorXf uses a SMALL overlap
-            // factor so it sits a bit RIGHT of the corner; lower 0.38f to push it
-            // further right, raise it to pull it left. Raw Float dp (not .dp) so
-            // the highlight below can do arithmetic with it.
-            val anchorXf = bellDp - badgeDia * 0.38f       // badge left  (cluster coords)
-            val anchorYf = -(badgeDia * 0.45f)             // badge top   (negative = above)
-            val hasBadge = count > 0
-
-            // Hover highlight: a rounded square CENTERED on the bell (matching the
-            // search / mic controls). The small corner badge overhangs the top-right,
-            // which is the normal badge look. requiredSize lets it exceed the
-            // bell-sized cluster; drawn first → sits behind the icon + badge.
-            run {
-                val pad = bellDp * 0.16f
-                Box(
-                    Modifier
-                        .align(Alignment.Center)
-                        .requiredSize((bellDp + 2f * pad).dp)
-                        .background(
-                            strongColor.copy(alpha = 0.16f * highlight),
-                            RoundedCornerShape(percent = 34),
-                        ),
-                )
-            }
+            val pad = bellDp * 0.16f
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .requiredSize((bellDp + 2f * pad).dp)
+                    .background(
+                        strongColor.copy(alpha = 0.16f * highlight),
+                        RoundedCornerShape(percent = 34),
+                    ),
+            )
             Icon(
                 Icons.Default.Notifications,
-                contentDescription = if (count > 0) "Notifications ($count)" else "Notifications",
+                contentDescription = "Notifications",
                 tint = tint,
-                modifier = Modifier.size((iconSizeDp * 0.40f).dp),
+                modifier = Modifier.size(bellDp.dp),
             )
-            if (hasBadge) {
-                val badgeRing = (badgeDia * 0.08f).dp          // ring thickness
-                val badgeText = if (count > 99) "99+" else count.toString()
-                // Text is a fraction of the diameter, kept well under the point
-                // where it would touch the curve so there's breathing room: the
-                // 3-char "99+" (widest) uses a smaller ratio than 1–2 digits.
-                val badgeTextSp = badgeDia * (if (badgeText.length >= 3) 0.36f else 0.48f)
-                Box(
-                    Modifier
-                        .align(Alignment.TopStart)
-                        .offset(x = anchorXf.dp, y = anchorYf.dp)
-                        // requiredSize (NOT size): the parent cluster box is only
-                        // bell-sized, and plain size() would be clamped to it — so
-                        // badgeDia had no effect past the bell size. requiredSize
-                        // ignores the parent constraint and forces the true diameter
-                        // (it overflows the cluster, which isn't clipped).
-                        .requiredSize(badgeDia.dp)             // FIXED square → perfect circle
-                        // Circle drawn via the background/border SHAPE (not .clip)
-                        // so the centered number is never clipped by the curve.
-                        .background(badgeColor, RoundedCornerShape(percent = 50))
-                        // Ring in the dock background color so the badge reads as
-                        // "cut into" the bell (system-badge look).
-                        .border(badgeRing, dockBgColor, RoundedCornerShape(percent = 50)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        badgeText,
-                        color = Color.White,
-                        fontSize = nonScalingSp(badgeTextSp),
-                        maxLines = 1,
-                        softWrap = false,
-                        fontWeight = FontWeight.Bold,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                }
-            }
         }
     }
 }
